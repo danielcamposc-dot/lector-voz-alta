@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lector en Voz Alta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #f6f1e7; --ink: #1f1a2e; --muted: #6b6478; --card: #fffdf8; --line: #e6ddcc; --acc: #5b3df5; --acc2: #ff7a59; --ok: #17a673; --okbg: #d9f5e8; --skip: #e08a00; --skipbg: #fff0d1; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Nunito', system-ui, sans-serif; }
+  .view { display: none; padding: calc(16px + env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom)); }
+  .view.on { display: block; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-family: 'Fraunces', Georgia, serif; font-size: clamp(32px, 7vw, 48px); margin: 4px 0 2px; letter-spacing: -0.5px; }
+  h1 span { color: var(--acc); }
+  h2 { font-family: 'Fraunces', Georgia, serif; font-size: 26px; margin: 4px 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  .sect { font-size: 13px; font-weight: 900; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 2px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 16px; font-family: inherit; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--ink); }
+  .chip.sel { border-color: var(--acc); background: var(--acc); color: #fff; }
+  .chip.add { border-style: dashed; color: var(--muted); }
+  .tabs { display: inline-flex; background: #ebe3d3; border-radius: 12px; padding: 4px; gap: 4px; }
+  .tab { border: none; background: transparent; padding: 8px 16px; border-radius: 9px; font-family: inherit; font-weight: 800; font-size: 15px; cursor: pointer; color: var(--muted); }
+  .tab.sel { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+  .tcard { text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; cursor: pointer; font-family: inherit; color: inherit; transition: transform .1s, box-shadow .1s; }
+  .tcard:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(60, 40, 10, .08); }
+  .tcard .em { font-size: 28px; }
+  .tcard b { display: block; font-size: 17px; margin: 4px 0 2px; }
+  .tcard small { color: var(--muted); }
+  .tcard .best { margin-top: 6px; font-size: 13px; color: var(--acc); font-weight: 800; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; border-radius: 14px; padding: 13px 20px; font-family: inherit; font-weight: 900; font-size: 17px; cursor: pointer; background: var(--acc); color: #fff; box-shadow: 0 4px 0 #3a22b8; }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #3a22b8; }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  .btn.full { width: 100%; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  textarea { width: 100%; min-height: 180px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-family: inherit; font-size: 17px; background: var(--card); color: var(--ink); resize: vertical; }
+  .warn { background: #ffe3dc; border: 1px solid #ffb5a3; border-radius: 12px; padding: 10px 14px; margin: 12px 0; font-size: 15px; display: none; }
+
+  /* Lectura */
+  .stats { display: flex; gap: 10px; margin: 6px 0 14px; }
+  .stat { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; text-align: center; }
+  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat small { color: var(--muted); font-weight: 700; font-size: 12px; }
+  .reader { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; font-family: 'Fraunces', Georgia, serif; font-weight: 600; font-size: clamp(21px, 4.4vw, 27px); line-height: 1.75; box-shadow: 0 8px 30px rgba(60, 40, 10, .06); }
+  .w { border-radius: 6px; padding: 1px 2px; transition: background .25s, color .25s; }
+  .w.ok { background: var(--okbg); color: #0b6b49; }
+  .w.skip { background: var(--skipbg); color: #8a5300; text-decoration: underline wavy #e0a030 1px; }
+  .w.cur { outline: 3px solid var(--acc); outline-offset: 1px; }
+  .micbar { position: sticky; bottom: 0; padding: 14px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 35%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .mic { width: 84px; height: 84px; border-radius: 50%; border: none; font-size: 36px; cursor: pointer; background: var(--acc2); color: #fff; box-shadow: 0 6px 0 #c4482b, 0 0 0 0 rgba(255, 122, 89, .5); }
+  .mic.live { background: #e63946; box-shadow: 0 6px 0 #9b1d28; animation: pulse 1.3s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 6px 0 #9b1d28, 0 0 0 0 rgba(230, 57, 70, .5); } 100% { box-shadow: 0 6px 0 #9b1d28, 0 0 0 26px rgba(230, 57, 70, 0); } }
+  .heard { color: var(--muted); font-size: 14px; min-height: 20px; text-align: center; max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Resultado */
+  .big { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; }
+  .big .ppm { font-family: 'Fraunces', Georgia, serif; font-size: 64px; line-height: 1; color: var(--acc); }
+  .big .lvl { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 999px; font-weight: 900; }
+  .stars { font-size: 34px; letter-spacing: 4px; margin-top: 8px; }
+  .hard { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hard button { border: 1px solid #f0c46a; background: var(--skipbg); color: #6b4000; border-radius: 10px; padding: 7px 12px; font-family: inherit; font-weight: 800; font-size: 16px; cursor: pointer; }
+  .note { font-size: 13px; color: var(--muted); }
+  .q { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 10px 0; }
+  .q p { margin: 0 0 10px; font-weight: 800; font-size: 17px; }
+  .q button { display: block; width: 100%; text-align: left; margin: 6px 0; border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; font-family: inherit; font-size: 16px; cursor: pointer; color: var(--ink); }
+  .q button.right { border-color: var(--ok); background: var(--okbg); }
+  .q button.wrong { border-color: #e63946; background: #ffe0e3; }
+  .q.done button { pointer-events: none; }
+  /* Progreso */
+  .bars { display: flex; align-items: flex-end; gap: 6px; height: 160px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+  .bar { flex: 0 0 26px; background: var(--acc); border-radius: 6px 6px 2px 2px; position: relative; min-height: 4px; }
+  .bar span { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 800; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 14px; overflow: hidden; font-size: 14px; margin-top: 12px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  th { background: #efe7d7; font-size: 12px; text-transform: uppercase; letter-spacing: .8px; }
+</style>
+</head>
+<body>
+
+<!-- ============ INICIO ============ -->
+<section class="view on" id="vHome">
+  <div class="wrap">
+    <h1>Lector en <span>Voz Alta</span></h1>
+    <p class="sub">Lee en voz alta y descubre tu velocidad, tu precisión y cuánto entendiste.</p>
+    <div class="warn" id="srWarn"></div>
+
+    <div class="sect">¿Quién lee?</div>
+    <div class="chips" id="players"></div>
+
+    <div class="sect">Elige un texto</div>
+    <div class="tabs"><button class="tab sel" data-l="es">🇨🇱 Español</button><button class="tab" data-l="en">🇬🇧 English</button></div>
+    <div class="grid" id="library"></div>
+
+    <div class="row" style="margin-top:18px">
+      <button class="btn ghost" id="goCustom">✍️ Usar mi propio texto</button>
+      <button class="btn ghost" id="goProgress">📈 Mi progreso</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TEXTO PROPIO ============ -->
+<section class="view" id="vCustom">
+  <div class="wrap">
+    <h2>✍️ Tu propio texto</h2>
+    <p class="sub">Pega una lectura del colegio, un artículo o lo que quieras practicar.</p>
+    <textarea id="customText" placeholder="Pega aquí tu texto…"></textarea>
+    <div class="row" style="margin-top:12px">
+      <div class="tabs"><button class="tab sel" data-cl="es">Español</button><button class="tab" data-cl="en">English</button></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="customGo">📖 Leer este texto</button>
+      <button class="btn ghost" id="customBack">← Volver</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LECTURA ============ -->
+<section class="view" id="vRead">
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <h2 id="readTitle" style="margin:0"></h2>
+      <button class="btn ghost" id="readBack" style="padding:8px 14px;font-size:15px">✕ Salir</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sTime">0:00</b><small>tiempo</small></div>
+      <div class="stat"><b id="sPpm">–</b><small>palabras/min</small></div>
+      <div class="stat"><b id="sAcc">–</b><small>reconocidas</small></div>
+    </div>
+    <div class="reader" id="reader"></div>
+    <div class="micbar">
+      <div class="heard" id="heard">Toca el micrófono y empieza a leer en voz alta 🎙️</div>
+      <button class="mic" id="micBtn">🎙️</button>
+      <button class="btn ghost" id="finishBtn" style="display:none;padding:8px 16px;font-size:15px">✅ Terminé de leer</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULTADO ============ -->
+<section class="view" id="vResult">
+  <div class="wrap">
+    <h2 id="resTitle"></h2>
+    <div class="big">
+      <div class="ppm" id="rPpm"></div>
+      <div style="font-weight:800;color:var(--muted)">palabras por minuto</div>
+      <div class="lvl" id="rLvl"></div>
+      <div class="stars" id="rStars"></div>
+    </div>
+    <div class="stats" style="margin-top:12px">
+      <div class="stat"><b id="rAcc"></b><small>palabras reconocidas</small></div>
+      <div class="stat"><b id="rTime"></b><small>tiempo</small></div>
+      <div class="stat"><b id="rWords"></b><small>palabras</small></div>
+    </div>
+    <div id="hardBox">
+      <div class="sect">Palabras que no reconocí 👂 <span style="text-transform:none;letter-spacing:0;font-weight:700">(tócalas para escucharlas)</span></div>
+      <div class="hard" id="rHard"></div>
+      <p class="note">Puede que las hayas leído bien y el micrófono no las haya captado: léelas claro y sin apuro.</p>
+    </div>
+    <div id="quizBox"></div>
+    <p class="note" id="rNote"></p>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="againBtn">🔁 Leer otra vez</button>
+      <button class="btn ghost" id="homeBtn">🏠 Inicio</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PROGRESO ============ -->
+<section class="view" id="vProgress">
+  <div class="wrap">
+    <h2 id="progTitle">📈 Progreso</h2>
+    <div class="bars" id="progBars"></div>
+    <p class="note">Palabras por minuto en cada lectura (de la más antigua a la más reciente).</p>
+    <div id="progTable"></div>
+    <div class="row" style="margin-top:14px"><button class="btn ghost" id="progBack">← Volver</button></div>
+  </div>
+</section>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* =========================================================
+   BIBLIOTECA (textos originales)
+   ========================================================= */
+const TEXTS = [
+  { id: 'faro', lang: 'es', emoji: '🗼', title: 'El faro de la Isla Sola', kind: 'Cuento de misterio',
+    text: 'Durante cuarenta años, don Elías encendió cada noche la luz del faro de la Isla Sola. Nunca faltó un solo día, ni siquiera durante la gran tormenta de agosto, cuando el viento arrancó la mitad del techo de su casa. Por eso, cuando los pescadores vieron que el faro seguía apagado al anochecer, supieron que algo andaba mal. Tres de ellos remaron hasta la isla con una linterna y un mal presentimiento. Encontraron la puerta abierta, la mesa servida para dos personas y una taza de té todavía tibia. Pero don Elías no estaba en ninguna parte. Subieron los ciento veinte escalones de la torre. Arriba, la enorme lámpara estaba fría, y sobre el vidrio alguien había escrito con el dedo una sola palabra: gracias. Esa misma noche, desde la costa, todo el pueblo vio cómo el faro se encendía solo.',
+    quiz: [
+      ['¿Cuántos años encendió don Elías el faro?', ['Cuarenta', 'Veinte', 'Ciento veinte'], 0],
+      ['¿Qué encontraron los pescadores en la casa?', ['Una carta de despedida', 'La mesa servida para dos personas', 'Una linterna rota'], 1],
+      ['¿Qué pasó al final de la historia?', ['Don Elías volvió en su bote', 'Los pescadores se quedaron en la isla', 'El faro se encendió solo'], 2]
+    ] },
+  { id: 'volcanes', lang: 'es', emoji: '🌋', title: 'Un país de volcanes', kind: 'Ciencia',
+    text: 'Chile es uno de los países con más volcanes del mundo. A lo largo de su territorio hay más de dos mil, y casi un centenar se consideran activos. Esto ocurre porque Chile está ubicado donde dos enormes placas de la corteza terrestre chocan entre sí: la placa de Nazca se hunde lentamente bajo la placa Sudamericana. Ese movimiento, que avanza apenas unos centímetros por año, derrite roca en las profundidades y forma el magma que alimenta a los volcanes. El mismo choque explica por qué en Chile tiembla tanto. Uno de los volcanes más activos es el Villarrica, que en algunas noches deja ver un resplandor rojizo en su cráter. Aunque los volcanes pueden ser peligrosos, también dejan suelos muy fértiles, aguas termales y paisajes que atraen a visitantes de todo el planeta. Vivir junto a ellos exige respeto, vigilancia y preparación.',
+    quiz: [
+      ['¿Por qué hay tantos volcanes en Chile?', ['Por el clima frío de la cordillera', 'Porque dos placas de la corteza chocan entre sí', 'Porque el desierto calienta el suelo'], 1],
+      ['¿Qué placa se hunde bajo la otra?', ['La placa de Nazca', 'La placa Sudamericana', 'La placa del Pacífico'], 0],
+      ['Según el texto, ¿qué dejan los volcanes además de peligro?', ['Petróleo y carbón', 'Más lluvias en verano', 'Suelos fértiles y aguas termales'], 2]
+    ] },
+  { id: 'desierto', lang: 'es', emoji: '🌸', title: 'El desierto que florece', kind: 'Naturaleza',
+    text: 'El desierto de Atacama es uno de los lugares más secos de la Tierra. En algunas zonas pueden pasar años sin que caiga una sola gota de lluvia. Sin embargo, bajo la arena esperan millones de semillas dormidas. Cuando un año llueve más de lo normal, algo extraordinario sucede: en pocas semanas, el suelo café se cubre de flores moradas, amarillas, blancas y rojas. Este fenómeno se conoce como el desierto florido. Una de sus flores más famosas es la pata de guanaco, de un intenso color fucsia. Las semillas pueden resistir mucho tiempo esperando el agua suficiente para germinar. Junto con las flores llegan insectos, aves y pequeños animales que aprovechan la abundancia. Después, el calor vuelve, las plantas dejan nuevas semillas y el desierto recupera su silencio, esperando la próxima lluvia.',
+    quiz: [
+      ['¿Qué necesita el desierto para florecer?', ['Un año con más lluvia de lo normal', 'Un invierno muy frío', 'Que lo rieguen los agricultores'], 0],
+      ['¿De qué color es la pata de guanaco?', ['Amarillo', 'Fucsia', 'Blanco'], 1],
+      ['¿Qué pasa cuando vuelve el calor?', ['Las flores duran todo el año', 'Llegan nuevas lluvias', 'Las plantas dejan semillas y el desierto vuelve a su silencio'], 2]
+    ] },
+  { id: 'futuro', lang: 'es', emoji: '📡', title: 'Mensaje del año 2080', kind: 'Ciencia ficción',
+    text: 'Hola. Si estás escuchando esto, el experimento funcionó. Me llamo Sofía y te hablo desde el año 2080. No puedo decirte mucho, porque cada palabra que envío al pasado consume una cantidad enorme de energía. Solo quiero contarte tres cosas. La primera: los océanos se pueden salvar, pero alguien de tu época tiene que empezar. La segunda: la persona que inventa la máquina con la que te estoy hablando ahora mismo está leyendo este mensaje en voz alta. Sí, tú. La tercera es la más importante, y no la puedo decir directamente, así que te dejo una pista: mira la fecha de hoy y súmale cuarenta años. Ese día, alguien te pedirá ayuda. Tu respuesta lo cambiará todo. La señal se está debilitando. No olvides lo que leíste. Nos vemos en el futuro.',
+    quiz: [
+      ['¿Desde qué año habla Sofía?', ['2040', '2080', '2180'], 1],
+      ['¿Por qué Sofía no puede decir mucho?', ['Porque cada palabra consume mucha energía', 'Porque está prohibido', 'Porque tiene miedo'], 0],
+      ['Según el mensaje, ¿quién inventa la máquina?', ['Sofía', 'Un científico del año 2080', 'La persona que está leyendo el mensaje'], 2]
+    ] },
+  { id: 'bus', lang: 'en', emoji: '🚌', title: 'The Last Bus', kind: 'Short story',
+    text: "It was almost midnight when Leo ran to the bus stop. The last bus of the night was already there, waiting with its doors open and its lights blinking. He climbed in, paid the driver, and sat near the back. Only one other passenger was on board: an old woman holding a small wooden box on her lap. As the bus moved through the empty streets, Leo noticed something strange. The bus was not stopping at any of the usual stops. When he looked at the driver, the driver smiled at him in the mirror and said, don't worry, we always take the long way on the last trip. The old woman opened her box. Inside, there was nothing but a tiny silver key. This is yours, she whispered. You dropped it a long time ago.",
+    quiz: [
+      ['What time was it when Leo ran to the bus stop?', ['Early in the morning', 'Almost midnight', 'Around noon'], 1],
+      ['What was inside the wooden box?', ['A tiny silver key', 'An old letter', 'Some money'], 0],
+      ['What was strange about the bus?', ['It had no driver', 'It was completely full', 'It did not stop at the usual stops'], 2]
+    ] },
+  { id: 'octopus', lang: 'en', emoji: '🐙', title: 'The Octopus Mind', kind: 'Science',
+    text: 'Octopuses are some of the most intelligent animals in the ocean. They have three hearts and blue blood, and most of their neurons are not in their head but in their eight arms. This means each arm can taste, touch, and even make simple decisions on its own. Octopuses can open jars, escape from aquariums, and use coconut shells as portable shelters. They are also masters of disguise: special cells in their skin allow them to change color and texture in less than a second. Scientists have observed octopuses that seem to recognize individual people, treating some visitors kindly and squirting water at others. Even so, most octopuses live only one or two years. In that short life, they learn quickly, explore constantly, and solve problems in ways that still surprise researchers.',
+    quiz: [
+      ['How many hearts does an octopus have?', ['One', 'Three', 'Eight'], 1],
+      ['Where are most of an octopus\'s neurons?', ['In its arms', 'In its head', 'In its hearts'], 0],
+      ['How long do most octopuses live?', ['About ten years', 'About fifty years', 'One or two years'], 2]
+    ] }
+];
+
+/* =========================================================
+   DATOS GUARDADOS
+   ========================================================= */
+const KEY = 'lector_voz_v1';
+let data = { players: [], cur: 0 };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.players) data = s; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+function player() { return data.players[data.cur] || null; }
+
+/* =========================================================
+   VISTAS
+   ========================================================= */
+function showView(id) { document.querySelectorAll('.view').forEach(v => v.classList.remove('on')); $(id).classList.add('on'); scrollTo(0, 0); }
+let libLang = 'es';
+function renderHome() {
+  const ps = data.players;
+  $('players').innerHTML = ps.map((p, i) => `<button class="chip ${i === data.cur ? 'sel' : ''}" data-i="${i}">${escapeHtml(p.name)}</button>`).join('') +
+    `<button class="chip add" id="addPlayer">＋ Agregar lector</button>`;
+  document.querySelectorAll('#players .chip[data-i]').forEach(b => b.onclick = () => { data.cur = +b.dataset.i; save(); renderHome(); });
+  $('addPlayer').onclick = addPlayer;
+  const p = player();
+  $('library').innerHTML = TEXTS.filter(t => t.lang === libLang).map(t => {
+    const words = tokenize(t.text).length;
+    const best = p ? p.history.filter(h => h.textId === t.id).reduce((m, h) => Math.max(m, h.ppm), 0) : 0;
+    return `<button class="tcard" data-id="${t.id}"><div class="em">${t.emoji}</div><b>${t.title}</b><small>${t.kind} · ${words} palabras</small>${best ? `<div class="best">🏆 Tu récord: ${best} ppm</div>` : ''}</button>`;
+  }).join('');
+  document.querySelectorAll('.tcard').forEach(b => b.onclick = () => startReading(TEXTS.find(t => t.id === b.dataset.id)));
+}
+function addPlayer() {
+  const name = (prompt('¿Cómo se llama el lector?') || '').trim();
+  if (!name) return;
+  data.players.push({ name: name.slice(0, 20), history: [] });
+  data.cur = data.players.length - 1; save(); renderHome();
+}
+function needPlayer() {
+  if (player()) return true;
+  addPlayer();
+  return !!player();
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+document.querySelectorAll('.tab[data-l]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab[data-l]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); libLang = b.dataset.l; renderHome();
+});
+let customLang = 'es';
+document.querySelectorAll('.tab[data-cl]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab[data-cl]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); customLang = b.dataset.cl;
+});
+$('goCustom').onclick = () => showView('vCustom');
+$('customBack').onclick = () => showView('vHome');
+$('customGo').onclick = () => {
+  const txt = $('customText').value.trim();
+  if (tokenize(txt).length < 5) { alert('Pega un texto un poco más largo.'); return; }
+  startReading({ id: 'custom', lang: customLang, emoji: '✍️', title: 'Mi texto', kind: 'Texto propio', text: txt, quiz: null });
+};
+
+/* =========================================================
+   PALABRAS: normalizar y comparar
+   ========================================================= */
+function norm(w) { return w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, ''); }
+function tokenize(t) { return t.split(/\s+/).map(norm).filter(Boolean); }
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function similar(a, b) {
+  if (a === b) return true;
+  const L = Math.max(a.length, b.length);
+  if (L >= 4 && lev(a, b) <= (L >= 8 ? 2 : 1)) return true;
+  if (a.length >= 5 && b.length >= 5 && (a.startsWith(b) || b.startsWith(a))) return true;
+  return false;
+}
+
+/* Compara lo que se escuchó con el texto, en orden */
+function align(spoken) {
+  const sp = tokenize(spoken), N = target.length, state = new Array(N).fill(0);
+  let i = 0;
+  for (const w of sp) {
+    if (i >= N) break;
+    const reach = w.length <= 2 ? 2 : 6;
+    for (let j = i; j < Math.min(N, i + reach); j++) {
+      if (similar(w, target[j])) {
+        for (let k = i; k < j; k++) state[k] = 2;
+        state[j] = 1; i = j + 1; break;
+      }
+    }
+  }
+  return { state, pos: i };
+}
+
+/* =========================================================
+   LECTURA CON RECONOCIMIENTO DE VOZ
+   ========================================================= */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  $('srWarn').style.display = 'block';
+  $('srWarn').innerHTML = '⚠️ Este navegador no reconoce voz. Usa <b>Google Chrome</b> (en el computador o en Android).';
+} else if (location.protocol === 'file:') {
+  $('srWarn').style.display = 'block';
+  $('srWarn').innerHTML = '⚠️ Para usar el micrófono, abre la app desde su dirección <b>https://</b> publicada.';
+}
+
+let text = null, target = [], spans = [], rec = null, reading = false;
+let committed = '', sessionFinal = '', lastAlign = { state: [], pos: 0 };
+let tStart = 0, tLast = 0, timerInt = null, matchedAt = [];
+
+function startReading(t) {
+  if (!needPlayer()) return;
+  text = t;
+  $('readTitle').textContent = `${t.emoji} ${t.title}`;
+  // Palabras visibles + versión normalizada
+  const raw = t.text.split(/\s+/).filter(Boolean);
+  target = []; spans = [];
+  const html = [];
+  raw.forEach(r => {
+    const n = norm(r);
+    if (!n) { html.push(escapeHtml(r) + ' '); return; }
+    html.push(`<span class="w" data-i="${target.length}">${escapeHtml(r)}</span> `);
+    target.push(n);
+  });
+  $('reader').innerHTML = html.join('');
+  spans = [...document.querySelectorAll('#reader .w')];
+  spans.forEach(s => s.onclick = () => sayWord(s.textContent));
+  committed = ''; sessionFinal = ''; lastAlign = { state: new Array(target.length).fill(0), pos: 0 };
+  matchedAt = new Array(target.length).fill(0);
+  tStart = 0; tLast = 0;
+  updateStats(); paint();
+  $('heard').textContent = 'Toca el micrófono y empieza a leer en voz alta 🎙️';
+  $('micBtn').classList.remove('live'); $('micBtn').textContent = '🎙️';
+  $('finishBtn').style.display = 'none';
+  showView('vRead');
+}
+
+function startRec() {
+  if (!SR) { alert('Este navegador no reconoce voz. Usa Google Chrome.'); return; }
+  rec = new SR();
+  rec.lang = text.lang === 'en' ? 'en-US' : 'es-CL';
+  rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onresult = e => {
+    let fin = '', interim = '';
+    for (let i = 0; i < e.results.length; i++) {
+      if (e.results[i].isFinal) fin += e.results[i][0].transcript + ' ';
+      else interim += e.results[i][0].transcript + ' ';
+    }
+    sessionFinal = fin;
+    $('heard').textContent = '👂 ' + (interim || fin).trim().split(/\s+/).slice(-8).join(' ');
+    process(committed + ' ' + fin + ' ' + interim);
+  };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      reading = false; setMicUI(false);
+      $('heard').textContent = '🚫 El micrófono está bloqueado. Permítelo en el candado 🔒 junto a la dirección.';
+    } else if (e.error === 'network') {
+      $('heard').textContent = '📶 El reconocimiento de voz necesita internet.';
+    }
+  };
+  rec.onend = () => {
+    committed += ' ' + sessionFinal; sessionFinal = '';
+    if (reading) { try { rec.start(); } catch (e) {} }   // Chrome corta tras silencios: se reinicia solo
+  };
+  try { rec.start(); } catch (e) {}
+}
+
+function process(spoken) {
+  lastAlign = align(spoken);
+  const now = Date.now();
+  lastAlign.state.forEach((s, i) => { if (s === 1 && !matchedAt[i]) { matchedAt[i] = now; if (!tStart) tStart = now; tLast = now; } });
+  paint(); updateStats();
+  if (lastAlign.pos >= target.length && reading) setTimeout(() => { if (reading) finishReading(); }, 700);
+}
+
+function paint() {
+  const { state, pos } = lastAlign;
+  spans.forEach((s, i) => {
+    s.className = 'w' + (state[i] === 1 ? ' ok' : state[i] === 2 ? ' skip' : '') + (i === pos && reading ? ' cur' : '');
+  });
+  const cur = spans[pos];
+  if (cur && reading) {
+    const r = cur.getBoundingClientRect();
+    if (r.top > innerHeight * 0.62 || r.top < 80) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
+function counts() {
+  const ok = lastAlign.state.filter(s => s === 1).length;
+  const mins = tStart && tLast > tStart ? (tLast - tStart) / 60000 : 0;
+  return { ok, total: target.length, ppm: mins > 0.05 ? Math.round(ok / mins) : 0, acc: target.length ? ok / target.length : 0, ms: tStart ? (reading ? Date.now() : tLast) - tStart : 0 };
+}
+function fmt(ms) { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function updateStats() {
+  const c = counts();
+  $('sTime').textContent = fmt(c.ms);
+  $('sPpm').textContent = c.ppm ? c.ppm : '–';
+  $('sAcc').textContent = c.ok ? Math.round(c.ok / Math.max(1, lastAlign.pos) * 100) + '%' : '–';
+}
+function setMicUI(on) {
+  $('micBtn').classList.toggle('live', on);
+  $('micBtn').textContent = on ? '⏸️' : '🎙️';
+  $('finishBtn').style.display = on || lastAlign.pos ? 'inline-flex' : 'none';
+}
+$('micBtn').onclick = () => {
+  if (reading) { reading = false; try { rec.stop(); } catch (e) {} setMicUI(false); clearInterval(timerInt); $('heard').textContent = '⏸️ En pausa. Toca para seguir.'; return; }
+  reading = true; setMicUI(true);
+  $('heard').textContent = '🎙️ Te escucho… lee en voz alta';
+  startRec();
+  clearInterval(timerInt); timerInt = setInterval(updateStats, 500);
+};
+$('finishBtn').onclick = () => finishReading();
+$('readBack').onclick = () => { stopAll(); showView('vHome'); renderHome(); };
+function stopAll() { reading = false; clearInterval(timerInt); if (rec) { try { rec.abort(); } catch (e) {} } setMicUI(false); }
+
+/* =========================================================
+   RESULTADOS
+   ========================================================= */
+function level(ppm) {
+  if (ppm >= 140) return ['Excelente', '#d9f5e8', '#0b6b49'];
+  if (ppm >= 110) return ['Buena', '#e5defe', '#3a22b8'];
+  if (ppm >= 80) return ['En camino', '#fff0d1', '#8a5300'];
+  return ['Para practicar', '#ffe0e3', '#9b1d28'];
+}
+let lastEntry = null;
+function finishReading() {
+  stopAll();
+  const c = counts();
+  const p = player();
+  $('resTitle').textContent = `${text.emoji} ${text.title}`;
+  $('rPpm').textContent = c.ppm || '–';
+  const [ln, bg, fg] = level(c.ppm);
+  $('rLvl').textContent = c.ppm ? ln : 'Lee un poco más para medir';
+  $('rLvl').style.background = bg; $('rLvl').style.color = fg;
+  const stars = (c.acc >= 0.85 ? 1 : 0) + (c.acc >= 0.95 ? 1 : 0) + (c.ppm >= 110 ? 1 : 0);
+  $('rStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+  $('rAcc').textContent = Math.round(c.acc * 100) + '%';
+  $('rTime').textContent = fmt(c.ms);
+  $('rWords').textContent = c.total;
+  // palabras no reconocidas (las saltadas + las que faltaron)
+  const hard = [];
+  lastAlign.state.forEach((s, i) => { if (s !== 1) { const w = spans[i].textContent.replace(/[.,;:!?¿¡"«»()]/g, ''); if (w && !hard.includes(w)) hard.push(w); } });
+  $('hardBox').style.display = hard.length ? 'block' : 'none';
+  $('rHard').innerHTML = hard.slice(0, 40).map(w => `<button>${escapeHtml(w)} 🔊</button>`).join('');
+  document.querySelectorAll('#rHard button').forEach(b => b.onclick = () => sayWord(b.textContent.replace(' 🔊', '')));
+  $('rNote').textContent = 'Referencia aproximada para lectura en voz alta de jóvenes y adultos: 80–110 en camino, 110–140 buena, más de 140 excelente. Lo importante es leer claro y entender.';
+  // guardar
+  lastEntry = { date: Date.now(), textId: text.id, title: text.title, lang: text.lang, ppm: c.ppm, acc: Math.round(c.acc * 100), quiz: null };
+  if (p && c.ok >= 5) { p.history.push(lastEntry); save(); }
+  renderQuiz();
+  showView('vResult');
+}
+function renderQuiz() {
+  const box = $('quizBox');
+  if (!text.quiz) { box.innerHTML = ''; return; }
+  let answered = 0, right = 0;
+  box.innerHTML = `<div class="sect">${text.lang === 'en' ? 'Comprensión (en inglés)' : '¿Cuánto entendiste?'}</div>` +
+    text.quiz.map((q, qi) => `<div class="q" data-q="${qi}"><p>${qi + 1}. ${q[0]}</p>${q[1].map((o, oi) => `<button data-o="${oi}">${o}</button>`).join('')}</div>`).join('') +
+    '<div id="quizScore" style="font-weight:900;font-size:18px;text-align:center"></div>';
+  box.querySelectorAll('.q').forEach(qd => {
+    const q = text.quiz[+qd.dataset.q];
+    qd.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const o = +b.dataset.o;
+      b.classList.add(o === q[2] ? 'right' : 'wrong');
+      qd.querySelectorAll('button')[q[2]].classList.add('right');
+      qd.classList.add('done');
+      answered++; if (o === q[2]) right++;
+      if (answered === text.quiz.length) {
+        $('quizScore').textContent = right === 3 ? '🧠 ¡3 de 3! Comprensión perfecta' : `${right} de 3 correctas`;
+        if (lastEntry) { lastEntry.quiz = right; save(); }
+      }
+    });
+  });
+}
+$('againBtn').onclick = () => startReading(text);
+$('homeBtn').onclick = () => { showView('vHome'); renderHome(); };
+
+/* Pronunciar una palabra */
+function sayWord(w) {
+  if (!('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(w.replace(/[.,;:!?¿¡"«»()]/g, ''));
+  const lang = text && text.lang === 'en' ? 'en' : 'es';
+  const v = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang));
+  if (v) u.voice = v;
+  u.lang = lang === 'en' ? 'en-US' : 'es-ES';
+  u.rate = 0.75;
+  speechSynthesis.speak(u);
+}
+
+/* =========================================================
+   PROGRESO
+   ========================================================= */
+$('goProgress').onclick = () => {
+  if (!needPlayer()) return;
+  const p = player(), h = p.history;
+  $('progTitle').textContent = `📈 Progreso de ${p.name}`;
+  if (!h.length) {
+    $('progBars').innerHTML = '<p class="note" style="margin:auto">Todavía no hay lecturas.</p>';
+    $('progTable').innerHTML = '';
+  } else {
+    const max = Math.max(...h.map(x => x.ppm), 1);
+    $('progBars').innerHTML = h.slice(-30).map(x => `<div class="bar" style="height:${Math.max(4, x.ppm / max * 130)}px" title="${x.title}"><span>${x.ppm}</span></div>`).join('');
+    $('progTable').innerHTML = '<table><tr><th>Fecha</th><th>Texto</th><th>ppm</th><th>Precisión</th><th>Preguntas</th></tr>' +
+      h.slice().reverse().map(x => `<tr><td>${new Date(x.date).toLocaleDateString('es-CL')}</td><td>${escapeHtml(x.title)}</td><td><b>${x.ppm}</b></td><td>${x.acc}%</td><td>${x.quiz == null ? '–' : x.quiz + '/3'}</td></tr>`).join('') + '</table>';
+  }
+  showView('vProgress');
+};
+$('progBack').onclick = () => showView('vHome');
+
+renderHome();
+</script>
+</body>
+</html>
